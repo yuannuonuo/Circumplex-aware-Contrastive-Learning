@@ -1,6 +1,9 @@
 """Device selection and evaluation on a data loader."""
+import numpy as np
 import torch
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
+
+from values import ID2GROUP
 
 
 def get_device():
