@@ -95,6 +95,13 @@ def circular_soft_labels(num_classes: int = NUM_CLASSES,
     return w.astype(np.float32)                        # 转 float32 便于喂给 PyTorch
 
 
+
+def effective_number_weights(counts, beta: float = 0.999) -> np.ndarray:
+    """Class-balanced weights from the effective number of samples (Cui et al., 2019), normalized to mean 1."""
+    w = (1.0 - beta) / (1.0 - np.power(beta, np.asarray(counts, dtype=np.float64)))
+    return w / w.mean()
+
+
 if __name__ == "__main__":                            # 直接运行本文件时做一个自检
     M = circular_soft_labels()                        # 生成软标签矩阵
     np.set_printoptions(precision=3, suppress=True, linewidth=200)  # 打印格式

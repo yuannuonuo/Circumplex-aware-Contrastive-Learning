@@ -9,3 +9,5 @@ outputs/*
 !outputs/.gitkeep
 preds/
 *.log
+# Checkpoints
+checkpoints/
