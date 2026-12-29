@@ -56,7 +56,9 @@ python infer.py --checkpoints checkpoints --model circle_base  # one model
 Place the files as `checkpoints/<model>/seed_<seed>.pt`. The script reports, for each checkpoint, how many of
 the 514 predictions equal the released ones.
 
-The checkpoints are distributed separately because of their size (about 83 GB).
+The checkpoints (18 models, 5 seeds each, about 83 GB) are on
+[Google Drive](https://drive.google.com/drive/folders/1QXpZ5klkjRIs36hlMlkCo5Pwp7ZQAtn6), one folder per model, so a single model can be
+downloaded on its own. `HOW_TO_PLACE.md` in the same folder lists which table each model belongs to.
 
 ## 4. Layout
 
