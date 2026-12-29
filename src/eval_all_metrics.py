@@ -14,7 +14,7 @@ import joblib
 from data import read_jsonl, CONSISTENT_KEY
 from values import LABEL2ID, NUM_CLASSES, ID2LABEL
 from model import ValueClassifier
-from train import get_device
+from evaluation import get_device
 
 DEV = get_device()
 dv = read_jsonl("data/test.jsonl")

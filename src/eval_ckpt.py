@@ -16,7 +16,7 @@ from torch.utils.data import DataLoader
 
 from model import ValueClassifier
 from data import read_jsonl, ResponseDataset, make_collate
-from train import get_device, evaluate
+from evaluation import get_device, evaluate
 
 
 def main():

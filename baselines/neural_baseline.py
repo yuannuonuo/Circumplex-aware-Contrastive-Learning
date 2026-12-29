@@ -16,7 +16,7 @@ from transformers import AutoTokenizer, get_linear_schedule_with_warmup
 from data import read_jsonl, ResponseDataset, make_collate
 from model import ValueClassifier, soft_label_ce
 from values import NUM_CLASSES
-from train import get_device, evaluate
+from evaluation import get_device, evaluate
 
 
 def run(model_name, epochs, device, train_recs, dev_recs):

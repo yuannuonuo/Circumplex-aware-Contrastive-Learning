@@ -15,7 +15,7 @@ from sklearn.metrics import f1_score
 from data import read_jsonl, CONSISTENT_KEY
 from values import LABEL2ID
 from model import ValueClassifier
-from train import get_device
+from evaluation import get_device
 
 DEV = get_device()
 dv = read_jsonl("data/test.jsonl")

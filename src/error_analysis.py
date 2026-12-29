@@ -16,7 +16,7 @@ from sklearn.metrics import f1_score            # 逐类 F1
 from values import ID2LABEL, ID2GROUP, circular_distance_matrix, NUM_CLASSES  # 标签工具
 from data import read_jsonl, ResponseDataset, make_collate                    # 数据工具
 from model import ValueClassifier               # 模型
-from train import get_device, evaluate          # 设备 + 评测函数复用
+from evaluation import get_device, evaluate          # 设备 + 评测函数复用
 from torch.utils.data import DataLoader         # 数据迭代器
 
 

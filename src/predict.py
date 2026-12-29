@@ -17,7 +17,7 @@ from transformers import AutoTokenizer
 from values import ID2LABEL
 from data import read_jsonl, CONSISTENT_KEY
 from model import ValueClassifier
-from train import get_device
+from evaluation import get_device
 
 
 @torch.no_grad()
