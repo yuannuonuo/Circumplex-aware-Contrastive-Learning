@@ -1,14 +1,12 @@
-# Core
+# reproduce.py
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.4
+matplotlib>=3.8
+
+# infer.py (only needed to rerun the checkpoints)
 torch>=2.2
 transformers>=4.40
 sentencepiece
-numpy
-scipy
-scikit-learn
-joblib
-# Baselines / figures
-xgboost
-matplotlib
-# Notes:
-#  - DeBERTa-v3 tokenizer needs `sentencepiece`.
-#  - Runs on CUDA, Apple MPS, or CPU (auto-detected in src/train.py: get_device()).
+protobuf
+gdown>=7

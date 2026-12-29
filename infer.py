@@ -11,9 +11,8 @@ import numpy as np
 import torch
 from transformers import AutoTokenizer
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
-from model import ValueClassifier
-from reproduce import SEEDS, TEST, P, path
+from reproduce import SEEDS, TEST, P
+from src.model import ValueClassifier
 
 BASE, LARGE = "microsoft/deberta-v3-base", "microsoft/deberta-v3-large"
 BACKBONE = {"roberta": "roberta-base", "bert": "bert-base-uncased", "naive_onehot": BASE}
@@ -30,11 +29,20 @@ def predict(backbone, ckpt, device, tok):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--checkpoints", default="checkpoints"); ap.add_argument("--model"); ap.add_argument("--device", default="cpu"); a = ap.parse_args()
-    ok = True
-    for d in sorted(glob.glob(os.path.join(a.checkpoints, a.model or "*"))):
-        n = os.path.basename(d); b = BACKBONE.get(n) or (LARGE if n.endswith("_large") else BASE); tok = AutoTokenizer.from_pretrained(b)
-        for f in sorted(glob.glob(d + "/seed_*.pt")):
-            s = int(re.search(r"seed_(\d+)", f)[1]); same = (predict(b, f, a.device, tok) == P[n][SEEDS.index(s)]).sum()
-            ok &= same == len(TEXTS); print(f"{n:38s} seed {s:<3d} {same}/{len(TEXTS)} predictions identical", flush=True)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--checkpoints", default="checkpoints", help="folder with <model>/seed_<seed>.pt")
+    ap.add_argument("--model", help="run one model only, e.g. circle_base")
+    ap.add_argument("--device", default="cpu", help="cpu, cuda or mps")
+    a = ap.parse_args()
+    files = sorted(glob.glob(os.path.join(a.checkpoints, a.model or "*", "seed_*.pt")))
+    if not files:
+        sys.exit(f"no checkpoint found: expected {os.path.join(a.checkpoints, a.model or '<model>', 'seed_<seed>.pt')}")
+    ok, tokenizers = True, {}
+    for f in files:
+        name = os.path.basename(os.path.dirname(f)); seed = int(re.search(r"seed_(\d+)", f)[1])
+        backbone = BACKBONE.get(name) or (LARGE if name.endswith("_large") else BASE)
+        if backbone not in tokenizers: tokenizers[backbone] = AutoTokenizer.from_pretrained(backbone)
+        same = int((predict(backbone, f, a.device, tokenizers[backbone]) == P[name][SEEDS.index(seed)]).sum())
+        ok &= same == len(TEXTS)
+        print(f"{name:34s} seed {seed:<3d} {same}/{len(TEXTS)} predictions identical", flush=True)
     print("all identical" if ok else "differences found"); sys.exit(not ok)
