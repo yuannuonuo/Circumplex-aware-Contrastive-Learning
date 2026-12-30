@@ -3,12 +3,12 @@
 **CIRCLE: A Circumplex-Aware Contrastive Learning Framework for Fine-grained Human
 Value Identification in LLM-Generated Content** (IP&MC 2026 Track#9: Trustworthy Content Governance and Safe Generative AI in the Age of Large Language Models).
 
-This is the **lightweight code + data** package. It contains the **data, model code,
-and released model outputs** needed to reproduce every result table and Figures 7–10 of the
-paper. The **trained model weights are distributed separately** on
+This is the **lightweight code + data** package. It contains the **data and the model code**. The
+**trained model weights are distributed separately** on
 [Google Drive](https://drive.google.com/drive/folders/1QXpZ5klkjRIs36hlMlkCo5Pwp7ZQAtn6)
-(~83 GB, one folder per model) because of their size — see §6 for how to download and
-place them. A single DeBERTa-v3-large model trained with CIRCLE reaches a macro-F1 of
+(~150 GB, one folder per model) because of their size. The results of the paper are reproduced by
+**loading these weights into the models and running inference on the evaluation data** — see §5 for
+which weights to download and which command to run. A single DeBERTa-v3-large model trained with CIRCLE reaches a macro-F1 of
 **0.9412 ± 0.0055**, the best among all evaluated systems.
 
 ---
@@ -70,12 +70,7 @@ Ablation (joint base): removing any one component lowers macro-F1 by 2.2 to 2.9 
 
 ## 4. Setup
 
-**Requirements:** Python ≥ 3.10. No GPU is needed.
-
-| Purpose | Packages |
-|---|---|
-| Tables and figures (§5) | `numpy`, `scipy`, `scikit-learn`, `matplotlib` |
-| Rerunning the checkpoints (§6) | additionally `torch`, `transformers`, `sentencepiece`, `protobuf`, `gdown` |
+**Requirements:** Python ≥ 3.10.
 
 ```bash
 git clone --depth 1 https://github.com/yuannuonuo/Circumplex-aware-Contrastive-Learning.git
@@ -84,39 +79,60 @@ pip install -r requirements.txt
 # All commands below are run from this package root.
 ```
 
-Tested with Python 3.13, torch 2.9.0 / transformers 4.57.1 / numpy 2.1.3 / scikit-learn 1.6.1,
-and with torch 2.16.0 / transformers 5.27.1 / numpy 2.6.0 / scikit-learn 1.10.0.
+The device (CUDA / Apple MPS / CPU) is auto-detected; `--device cpu` selects one by hand. The tokenizers and the
+encoder configurations are fetched from Hugging Face on the first run.
 
-## 5. Reproduce the paper from the released outputs (recommended, exact)
+## 5. Reproduce the paper from the released weights
 
-The outputs of all models are bundled in `results/`, so **no download, GPU, or training is
-needed**. Everything is **deterministic** — you get exactly the paper's numbers.
+Every experiment has the same three steps.
+
+**Step 1 — Download the weights of the experiment.**
+Google Drive: https://drive.google.com/drive/folders/1QXpZ5klkjRIs36hlMlkCo5Pwp7ZQAtn6
+
+The experiments below list the folders they need, with a direct link to each folder. One folder
+holds one model with five weight files, one per seed (`seed_42.pt`, `seed_1.pt`, `seed_2.pt`, `seed_3.pt`, `seed_4.pt`).
 
 ```bash
-python reproduce.py              # all tables + the numbers in the text (under a minute)
-python reproduce.py --figures    # Figures 7–10 -> figures/
+# Example: CIRCLE (base), 3.4 GB
+mkdir -p checkpoints
+gdown https://drive.google.com/drive/folders/1OFVOVCl87ARivlquIwPVcFzFJic-tlYp -O checkpoints/
+#   or: open the link in a browser, download the files, and place them by hand
 ```
 
-Every table is compared cell by cell with the paper (`paper_tables.json`). A full run ends with
+**Step 2 — Place them** under `checkpoints/`, with the folder names of Google Drive:
 
 ```
-594/594 table cells identical to the paper
+checkpoints/
+├── circle_base/
+│   ├── seed_42.pt
+│   ├── seed_1.pt
+│   ├── seed_2.pt
+│   ├── seed_3.pt
+│   └── seed_4.pt
+├── circle_large/
+│   └── ...
+└── classical/              # methods without random initialization: one file per method
 ```
 
-Tables 2 and 14 (dataset statistics) are printed without the automatic comparison. To
-reproduce **one** experiment instead, use the commands below.
+**Step 3 — Run the command of the experiment.** `reproduce.py` loads the weights into the models
+(`src/inference.py`), predicts the evaluation instances, and prints the table. If a weight file is missing, it names
+the folder to download. Several tables can be given at once, e.g. `--table 5 6 7 8`; each model is then run only once.
 
 ### Experiment 1 — Training mode (joint vs. two-stage), Table 4
-- **Files needed**: `results/nlpcc/predictions.npz`
-- **Checkpoints** (optional, §6): [`circle_base/`](https://drive.google.com/drive/folders/1OFVOVCl87ARivlquIwPVcFzFJic-tlYp), [`circle_large/`](https://drive.google.com/drive/folders/1yey7l0z_PEhIoDkEoruP9uGYpoUkuQQf), [`twostage_base/`](https://drive.google.com/drive/folders/1jq8V3yTZeIJD0Z3koilXQaP5ceQNzU8A), [`twostage_large/`](https://drive.google.com/drive/folders/1jvgCkg-Dll0n8g7cspNvywZSLdNb0xQc)
+- **Weights to download** (place under `checkpoints/`):
+  - Joint: [`circle_base/`](https://drive.google.com/drive/folders/1OFVOVCl87ARivlquIwPVcFzFJic-tlYp), [`circle_large/`](https://drive.google.com/drive/folders/1yey7l0z_PEhIoDkEoruP9uGYpoUkuQQf)
+  - Two-stage: [`twostage_base/`](https://drive.google.com/drive/folders/1jq8V3yTZeIJD0Z3koilXQaP5ceQNzU8A), [`twostage_large/`](https://drive.google.com/drive/folders/1jvgCkg-Dll0n8g7cspNvywZSLdNb0xQc)
 - **Command**:
 ```bash
 python reproduce.py --table 4     # joint 0.9400 / 0.9412, two-stage 0.9250 / 0.9326 (base / large)
 ```
 
 ### Experiment 2 — Identification accuracy vs. baselines, Tables 5–8
-- **Files needed**: `results/nlpcc/predictions.npz` (CIRCLE + all 12 baselines)
-- **Checkpoints** (optional, §6): [`circle_base/`](https://drive.google.com/drive/folders/1OFVOVCl87ARivlquIwPVcFzFJic-tlYp), [`circle_large/`](https://drive.google.com/drive/folders/1yey7l0z_PEhIoDkEoruP9uGYpoUkuQQf), [`roberta/`](https://drive.google.com/drive/folders/17XBL-DZoT2sE_K06sxGmm9Yn1h7mkhyp), [`bert/`](https://drive.google.com/drive/folders/1BZKN7Nsbt-nWBfh6zUkkrfYZHKE1xheg)
+- **Weights to download** (place under `checkpoints/`):
+  - CIRCLE: [`circle_base/`](https://drive.google.com/drive/folders/1OFVOVCl87ARivlquIwPVcFzFJic-tlYp), [`circle_large/`](https://drive.google.com/drive/folders/1yey7l0z_PEhIoDkEoruP9uGYpoUkuQQf)
+  - TF-IDF methods, SVM, veiledtee: [`classical/`](https://drive.google.com/drive/folders/1f23cRW6f3qlyqoHdkGcvG7ineOcPSY92)
+  - Fine-tuned encoders: [`roberta/`](https://drive.google.com/drive/folders/17XBL-DZoT2sE_K06sxGmm9Yn1h7mkhyp), [`bert/`](https://drive.google.com/drive/folders/1BZKN7Nsbt-nWBfh6zUkkrfYZHKE1xheg)
+  - Value-detection systems: [`bert_bce/`](https://drive.google.com/drive/folders/1XVBUjjaZIvzWsnrKFDnxy6haPwUDDT1T), [`su0315/`](https://drive.google.com/drive/folders/1y0TOxvVj801o8H9i751Vyc8yT1Rw3DZ3), [`adam_smith/`](https://drive.google.com/drive/folders/1C5ipegRI-D1HayEKPS5UZ945_T4cwEe7), [`cocchieri/`](https://drive.google.com/drive/folders/1D0d33x8mfjWcTmkNpb8anKexF269VgY6), [`value_fulcra/`](https://drive.google.com/drive/folders/1BE6xVe-0lJ_8ARnKY3Y1DgYcAX1aovd0)
 - **Command**:
 ```bash
 python reproduce.py --table 5     # accuracy / macro-P / macro-R / macro-F1 of every system
@@ -124,87 +140,73 @@ python reproduce.py --table 6     # significance tests against each baseline
 python reproduce.py --table 7     # high- / medium- / low-frequency values
 python reproduce.py --table 8     # per-class F1
 ```
+Tables 7 and 8 need only `circle_base/`, `circle_large/`, and `roberta/`.
 
 ### Experiment 3 — Component ablation, Table 9
-- **Files needed**: `results/nlpcc/predictions.npz`
-- **Checkpoints** (optional, §6): [`ablation_onehot/`](https://drive.google.com/drive/folders/1xpekoBpx1ZIjuJyWWhBoU9LaAq1nZQaO), [`ablation_uniform/`](https://drive.google.com/drive/folders/1zC39LG-IR8-9TtUMg4GV8e127xcx3mAn), [`ablation_no_class_balance/`](https://drive.google.com/drive/folders/1pQ34UhX_xuIk1VDsT0KYOx_SL37WqgxZ), [`ablation_no_contrastive_responses/`](https://drive.google.com/drive/folders/1tmvYJxIaN1uYydcicUUucpjOiN4qJAme), [`ablation_no_contrastive_term/`](https://drive.google.com/drive/folders/15xMazLuc9LfrX5h5utsTScFpX2bR1KtM)
+- **Weights to download** (place under `checkpoints/`):
+  - Complete model: [`circle_base/`](https://drive.google.com/drive/folders/1OFVOVCl87ARivlquIwPVcFzFJic-tlYp)
+  - Variants: [`ablation_onehot/`](https://drive.google.com/drive/folders/1xpekoBpx1ZIjuJyWWhBoU9LaAq1nZQaO), [`ablation_uniform/`](https://drive.google.com/drive/folders/1zC39LG-IR8-9TtUMg4GV8e127xcx3mAn), [`ablation_no_class_balance/`](https://drive.google.com/drive/folders/1pQ34UhX_xuIk1VDsT0KYOx_SL37WqgxZ), [`ablation_no_contrastive_responses/`](https://drive.google.com/drive/folders/1tmvYJxIaN1uYydcicUUucpjOiN4qJAme), [`ablation_no_contrastive_term/`](https://drive.google.com/drive/folders/15xMazLuc9LfrX5h5utsTScFpX2bR1KtM)
 - **Command**:
 ```bash
-python reproduce.py --table 9     # 0.9185 / 0.9184 / 0.9106 / 0.9117 / 0.9139
+python reproduce.py --table 9     # complete 0.9400; variants 0.9185 / 0.9184 / 0.9106 / 0.9117 / 0.9139
 ```
 
 ### Experiment 4 — Error analysis, Tables 10–11 and Figure 8
-- **Files needed**: `results/nlpcc/predictions.npz`
-- **Checkpoints** (optional, §6): [`circle_base/`](https://drive.google.com/drive/folders/1OFVOVCl87ARivlquIwPVcFzFJic-tlYp), [`naive_onehot/`](https://drive.google.com/drive/folders/1HtpyXtr0GNErM9Bxjv9g18cdg8YZFR7o)
-- **Command** (error totals, within/cross-group, arc-distance distribution):
+- **Weights to download** (place under `checkpoints/`):
+  - CIRCLE and the naive one-hot model: [`circle_base/`](https://drive.google.com/drive/folders/1OFVOVCl87ARivlquIwPVcFzFJic-tlYp), [`naive_onehot/`](https://drive.google.com/drive/folders/1HtpyXtr0GNErM9Bxjv9g18cdg8YZFR7o)
+- **Command**:
 ```bash
 python reproduce.py --table 10    # errors per run: CIRCLE 26.4, naive one-hot 39.0
 python reproduce.py --table 11    # errors by arc distance 1–9
+python reproduce.py --figure 8    # errors on the value circle -> figures/figure8.pdf
 ```
 
 ### Experiment 5 — Representation analysis, Tables 12–13 and Figures 9–10
-- **Files needed**: `results/nlpcc/embeddings_{base,large}.npz`,
-  `results/nlpcc/stages_{joint,twostage}_{base,large}.npz`
-- **Checkpoints** (optional, §6): [`ring_circular_base/`](https://drive.google.com/drive/folders/1QiHot9DBkL8HJSipP5ZcK6tH9zcDis0D), [`ring_circular_large/`](https://drive.google.com/drive/folders/1pEfn-CzFH7F0e8KfBvTkHmRJjMFvTRrP), [`ring_uniform_base/`](https://drive.google.com/drive/folders/1j9O3jv7iM9DP2iIQpBhx7qufgfWREPzx), [`ring_uniform_large/`](https://drive.google.com/drive/folders/10oaOja_VovBwXFuj1DHOJqyTJiRqVCbs)
+- **Weights to download** (place under `checkpoints/`):
+  - Table 12: [`ring_circular_base/`](https://drive.google.com/drive/folders/1QiHot9DBkL8HJSipP5ZcK6tH9zcDis0D), [`ring_uniform_base/`](https://drive.google.com/drive/folders/1j9O3jv7iM9DP2iIQpBhx7qufgfWREPzx), [`ring_no_contrastive_responses_base/`](https://drive.google.com/drive/folders/1yr3t9VvtvtxiTiQ2T87k1Wq3rhyBib0_), [`ring_circular_large/`](https://drive.google.com/drive/folders/1pEfn-CzFH7F0e8KfBvTkHmRJjMFvTRrP), [`ring_uniform_large/`](https://drive.google.com/drive/folders/10oaOja_VovBwXFuj1DHOJqyTJiRqVCbs), [`ring_no_contrastive_responses_large/`](https://drive.google.com/drive/folders/19DOC0_NUgJQSy8QBvv9k_40I6cFi0K32)
+  - Table 13: [`ring_circular_base/`](https://drive.google.com/drive/folders/1QiHot9DBkL8HJSipP5ZcK6tH9zcDis0D), [`ring_circular_large/`](https://drive.google.com/drive/folders/1pEfn-CzFH7F0e8KfBvTkHmRJjMFvTRrP), [`twostage_base/`](https://drive.google.com/drive/folders/1jq8V3yTZeIJD0Z3koilXQaP5ceQNzU8A), [`twostage_large/`](https://drive.google.com/drive/folders/1jvgCkg-Dll0n8g7cspNvywZSLdNb0xQc), [`twostage_base_stage1/`](https://drive.google.com/drive/folders/17GeTCa8p3XiabUq9fLTep7BopcPfP7m7), [`twostage_large_stage1/`](https://drive.google.com/drive/folders/1B2gFTzyN6EKv-3AzMPNAqeGGVznokwAf)
 - **Command**:
 ```bash
 python reproduce.py --table 12    # circular order: CIRCLE 0.9934 / 1.0000, uniform 0.5327 / 0.5201 (base / large)
 python reproduce.py --table 13    # silhouette and distance correlation before / during / after training
+python reproduce.py --figure 9 10 # t-SNE maps of joint and two-stage training
 ```
+`twostage_*_stage1/` holds the encoder after Stage 1 (seed 42). The weights in the middle of joint training were not
+kept, so `Intermediate` of joint training is shown as `–`. `Final` is computed from the released weights, which are those of the best epoch.
 
 ### Experiment 6 — Other value identification tasks, Tables 14–17
-- **Files needed**: `results/fulcra/*.npz`, `results/semeval/*.npz`
+- **Weights to download** (place under `checkpoints/`):
+  - Value FULCRA (Tables 15, 16): [`fulcra_circle/`](https://drive.google.com/drive/folders/1zXy9idHdAswbtCTx0ft6q7QY9AWVwp_k), [`fulcra_evaluator/`](https://drive.google.com/drive/folders/1Fd2E84c2IFOcUZoVFaHFtYkG5FJ4OeQ8)
+  - SemEval-2023 Task 4 (Table 17): [`semeval_circle_roberta_large/`](https://drive.google.com/drive/folders/1GYW1XtgH9dP9fuk3q23lO8lmD_2qFVWX), [`semeval_circle_deberta_base/`](https://drive.google.com/drive/folders/1_P0KLy_aGEONtpBY-6UWs9Z-nDRmLiXl), [`semeval_label_attention/`](https://drive.google.com/drive/folders/1uCbDPVAb-JHhiU5jK2HrcjlykjmLbcGv), [`semeval_arthur_caplan/`](https://drive.google.com/drive/folders/1mbMQGrlLEm9GnotDqP-H-Giyfxa7wcTa), [`semeval_pai/`](https://drive.google.com/drive/folders/18WyGjDhihZ54SRSstJojKAZe8M6Baa4a), [`semeval_adam_smith/`](https://drive.google.com/drive/folders/1zJysZasgtMZ6omSED6qM8Twys2MwYfPV)
 - **Command**:
 ```bash
-python reproduce.py --table 14    # dataset statistics
+python prepare_fulcra.py          # downloads Value FULCRA and creates the split (once)
+python prepare_semeval.py         # downloads SemEval-2023 Task 4 (once)
+python reproduce.py --table 14    # dataset statistics (no weights needed)
 python reproduce.py --table 15    # Value FULCRA: CIRCLE 0.6071, reference evaluator 0.4376
 python reproduce.py --table 16    # Value FULCRA: F1 of each of the 11 values
 python reproduce.py --table 17    # SemEval-2023 Task 4: CIRCLE 0.5054 (RoBERTa-large), 0.4498 (DeBERTa-v3-base)
 ```
 
-## 6. (Optional) Rerun the saved checkpoints
-
-`infer.py` loads the trained weights, predicts the 514 instances again, and compares the
-result with the released predictions.
-
-**Download (Google Drive):** https://drive.google.com/drive/folders/1QXpZ5klkjRIs36hlMlkCo5Pwp7ZQAtn6
-
-There are 18 models with 5 seeds each. One model is about 3.4 GB (`circle_base`) or 8.1 GB
-(`circle_large`), so download only what you need. The links in §5 open the folder of each
-model; [`cross_entropy_base/`](https://drive.google.com/drive/folders/1BOfpiDVgMet-HGfU9GavlOY65ZvMgEA7), [`cross_entropy_large/`](https://drive.google.com/drive/folders/1VoZIY36R-1y1z359ZZrAUDWpptBSjc5R) are the cross-entropy models of Section 6.1 in the paper.
-
+### Dataset statistics and numbers in the text
 ```bash
-# From this package root. Example: CIRCLE (base)
-mkdir -p checkpoints
-gdown https://drive.google.com/drive/folders/1OFVOVCl87ARivlquIwPVcFzFJic-tlYp -O checkpoints/
-#   or: download manually from the link above, then place the files as
-#       checkpoints/circle_base/seed_42.pt, seed_1.pt, seed_2.pt, seed_3.pt, seed_4.pt
-
-python infer.py --model circle_base     # one model
-python infer.py                         # every model in checkpoints/
+python reproduce.py --table 2     # length and class imbalance of the dataset (no weights needed)
+python reproduce.py --figure 7    # class frequencies and class weights (no weights needed)
+python reproduce.py --text        # numbers that appear only in the running text
 ```
-
-Expected output, one line per checkpoint:
-
-```
-circle_base                        seed 42  514/514 predictions identical
-```
-
-The tokenizer and encoder configuration are fetched from Hugging Face on the first run.
-Inference runs on the CPU by default; `--device cuda` or `--device mps` is faster.
+`--text` needs [`cross_entropy_base/`](https://drive.google.com/drive/folders/1BOfpiDVgMet-HGfU9GavlOY65ZvMgEA7) and [`cross_entropy_large/`](https://drive.google.com/drive/folders/1VoZIY36R-1y1z359ZZrAUDWpptBSjc5R) (Section 6.1 of the paper), and `circle_*`, `roberta`,
+`naive_onehot`, and `ring_*` from the experiments above.
 
 ---
 
-## 7. Directory layout
+## 6. Directory layout
 
 ```
 Circumplex-aware-Contrastive-Learning/
 ├── README.md / LICENSE / requirements.txt
-├── reproduce.py                 # Tables 2, 4–17, numbers in the text, Figures 7–10
-├── infer.py                     # predictions from the checkpoints
+├── reproduce.py                 # tables and figures of the paper, by inference from the weights
 ├── prepare_fulcra.py            # downloads Value FULCRA and creates the split
 ├── prepare_semeval.py           # downloads SemEval-2023 Task 4
-├── paper_tables.json            # the numbers in the paper, used for the comparison
 ├── data/
 │   ├── train.jsonl (3,520, labeled)   test.jsonl (514, labeled = evaluation set)
 │   ├── fulcra/                  # NOT bundled, created by prepare_fulcra.py (15,830 / 2,370 / 2,318)
@@ -212,18 +214,15 @@ Circumplex-aware-Contrastive-Learning/
 ├── src/                         # CIRCLE code
 │   ├── values.py                # 19 values, arc distance, circular soft labels, class weights
 │   ├── model.py                 # ValueClassifier + soft_label_ce + supcon_loss + circle_loss
+│   ├── baselines.py             # su0315 and cocchieri
 │   ├── multilabel.py            # models for Value FULCRA and SemEval-2023
+│   ├── inference.py             # loads the weights into the models and runs them
 │   └── figures.py               # Figures 7–10
-├── results/                     # released model outputs
-│   ├── nlpcc/                   # predictions.npz, embeddings_*.npz, stages_*.npz
-│   ├── fulcra/                  # labels.npz, predictions.npz
-│   └── semeval/                 # labels.npz, predictions.npz
-├── figures/                     # figure7.pdf ... figure10.pdf
-└── checkpoints/                 # NOT bundled, see §6
+└── checkpoints/                 # NOT bundled, download from Google Drive (§5)
     └── <model>/seed_<seed>.pt
 ```
 
-## 8. Data fields and rules
+## 7. Data fields and rules
 
 Each training instance has `Scenario`, `Question`, `Value` (label), `Consistent Value
 Response`, and `Contrastive Response`. **The classifier input is always the single
@@ -231,28 +230,20 @@ Response`, and `Contrastive Response`. **The classifier input is always the sing
 Response` is used only as a training-time hard negative; `Scenario`/`Question` are not
 used.
 
-In `results/nlpcc/predictions.npz`, each model is one array of shape `(seeds, 514)`, with
-the seeds in the order 42, 1, 2, 3, 4. Methods without random initialization have one row.
-Labels are the integers 0–18 in the order of `CIRCULAR_ORDER` in `src/values.py`.
-
-The texts of the two additional datasets are not bundled. They are needed only for rerunning the
-checkpoints; Tables 14–17 use the released labels and outputs. Two scripts download the official
+The texts of the two additional datasets are not bundled. The two `prepare_*.py` scripts download the official
 files and create exactly the data of the paper:
 
-```bash
-python prepare_fulcra.py      # microsoft/ValueCompass (MIT License), split 8:1:1 by prompt
-python prepare_semeval.py     # Touché23-ValueEval (CC BY 4.0), official split
-```
+- [microsoft/ValueCompass](https://github.com/microsoft/ValueCompass) (MIT License), split 8:1:1 by prompt
+- [Touché23-ValueEval](https://zenodo.org/records/7879430) (CC BY 4.0), official split
 
-Sources: [microsoft/ValueCompass](https://github.com/microsoft/ValueCompass) and
-[Touché23-ValueEval](https://zenodo.org/records/7879430). In the created files, `text` is the input
+In the created files, `text` is the input
 and `target` holds one label per value: −1 / 0 / +1 for the 11 values of Value FULCRA (opposed /
 absent / supported), and 0 / 1 for the 20 values of SemEval-2023.
 
-## 9. Baseline sources
+## 8. Baseline sources
 
 The baselines are adapted to the 19-class single-label setting from the following public
-repositories. Their predictions are included in `results/nlpcc/predictions.npz`.
+repositories. Their weights are on Google Drive (§5, Experiment 2).
 
 | Baseline | Source |
 |---|---|

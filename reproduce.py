@@ -1,24 +1,22 @@
-"""Reproduce every result table and the data-driven figures of the paper from the released model outputs.
+"""Reproduce the tables and figures of the paper: load the released weights, run the models on the evaluation data, compute the results.
 
-    python reproduce.py                 # all tables, checked cell by cell against the paper
-    python reproduce.py --table 9       # one table
-    python reproduce.py --figures       # Figures 7-10 -> figures/
+    python reproduce.py --table 4             # one table
+    python reproduce.py --table 5 6 7 8       # several tables; each model is run only once
+    python reproduce.py --figure 8            # Figure 8 -> figures/figure8.pdf
 
-No training and no GPU are needed. Inputs are in results/ (model outputs) and data/ (labels).
+The weights are in checkpoints/<model>/seed_<seed>.pt (see README). The device is detected automatically; --device changes it.
 """
-import argparse, itertools, json, os
+import argparse, itertools, os
 import numpy as np
 from scipy.stats import rankdata, spearmanr, wilcoxon
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support, silhouette_score
+from src import inference
+from src.inference import P, SEEDS, read_jsonl
 from src.values import CIRCULAR_ORDER, ID2GROUP, LABEL2ID, NUM_CLASSES as K, circular_distance_matrix
 
-# Paths and input files
+# Input files
 ROOT = os.path.dirname(os.path.abspath(__file__))
-# The five seeds of the paper, in the order of the rows of every prediction array
-SEEDS = (42, 1, 2, 3, 4)
-path = lambda *p: os.path.join(ROOT, *p)
-read = lambda f: [json.loads(l) for l in open(path("data", f), encoding="utf-8")]
-TRAIN, TEST = read("train.jsonl"), read("test.jsonl")
+TRAIN, TEST = read_jsonl("train.jsonl"), read_jsonl("test.jsonl")
 # Gold labels of the evaluation set and class frequencies of the training set
 Y = np.array([LABEL2ID[r["Value"]] for r in TEST])
 N_TRAIN = np.bincount([LABEL2ID[r["Value"]] for r in TRAIN], minlength=K)
@@ -27,7 +25,7 @@ BY_FREQ = sorted(range(K), key=lambda k: -N_TRAIN[k])
 GROUPS = [("High-frequency", BY_FREQ[:6]), ("Medium-frequency", BY_FREQ[6:12]), ("Low-frequency", BY_FREQ[12:])]
 # Arc distance between every pair of values
 RING = circular_distance_matrix()
-P = dict(np.load(path("results/nlpcc/predictions.npz")))      # name -> (seeds, 514)
+# P[name] holds the predictions of a model, shape (seeds, 514). The model is loaded and run when a table asks for it
 
 # ---------------------------------------------------------------- formatting
 # Mean and sample standard deviation over the seeds (mean only for methods with a single run)
@@ -41,7 +39,7 @@ pval = lambda p, lo=1e-4: (f"<{lo:g}".replace("1e-04", "0.0001") if p < lo else 
 
 # ---------------------------------------------------------------- metrics and tests
 # Per-class precision, recall and F1 of one run
-prf = lambda p: precision_recall_fscore_support(Y, p, labels=range(K), zero_division=0)[:3]
+prf = lambda p: precision_recall_fscore_support(Y, p, labels=range(K), average=None, zero_division=0)[:3]
 
 
 def scores(name):
@@ -92,7 +90,7 @@ def table4():
     return out
 
 
-# Name in the paper, name in predictions.npz
+# Name in the paper, folder in checkpoints/
 BASELINES = [("TF-IDF + LinearSVC", "tfidf_linearsvc"), ("TF-IDF + Logistic Regression", "tfidf_logreg"), ("TF-IDF + XGBoost", "tfidf_xgboost"),
              ("RoBERTa", "roberta"), ("BERT", "bert"), ("BERT (BCE)", "bert_bce"), ("SVM (Kiesel et al.)", "svm_kiesel"), ("su0315 (BERT)", "su0315"),
              ("adam_smith (DeBERTa)", "adam_smith"), ("cocchieri (RoBERTa)", "cocchieri"), ("value_fulcra (FULCRA)", "value_fulcra"), ("veiledtee (XGBoost)", "veiledtee")]
@@ -129,7 +127,7 @@ def table8():
             for g, ids in GROUPS for j, k in enumerate(ids)]
 
 
-# Name in the paper, name in predictions.npz
+# Name in the paper, folder in checkpoints/
 ABLATION = [("One-hot labels", "ablation_onehot"), ("Uniform label smoothing", "ablation_uniform"), ("No class balancing", "ablation_no_class_balance"),
             ("No contrastive responses", "ablation_no_contrastive_responses"), ("No contrastive term (lambda=0)", "ablation_no_contrastive_term")]
 
@@ -223,11 +221,17 @@ def table12():
     """Table 12: circular order of the learned representations."""
     out = []
     for b in ("base", "large"):
-        E = np.load(path(f"results/nlpcc/embeddings_{b}.npz"))
-        for n, k, c in (("Pretrained encoder", "pretrained", ("–", "–")), ("Uniform smoothing", "uniform", ("no", "yes")),
-                        ("CIRCLE without contr. responses", "no_contrastive_responses", ("yes", "no")), ("CIRCLE", "circle", ("yes", "yes"))):
-            out.append(([b.capitalize()] if k == "pretrained" else []) + [n, *c] + [ms(v) for v in zip(*map(ring_measures, E[k]))])
+        for n, k, c in (("Pretrained encoder", "pretrained", ("–", "–")), ("Uniform smoothing", "ring_uniform", ("no", "yes")),
+                        ("CIRCLE without contr. responses", "ring_no_contrastive_responses", ("yes", "no")), ("CIRCLE", "ring_circular", ("yes", "yes"))):
+            out.append(([b.capitalize()] if k == "pretrained" else []) + [n, *c] + [ms(v) for v in zip(*map(ring_measures, P.representations(f"{k}_{b}")))])
     return out + [["Chance level", "≈ 0.5", "0", f"{2 / 18:.4f}"]]
+
+
+def stages(kind, b):
+    """Representations before, in the middle of, and after training. The weights in the middle of joint training were not kept (None)."""
+    before = P.representations(f"pretrained_{b}")[0]
+    if kind == "twostage": return before, P.representations(f"twostage_{b}_stage1")[0], P.representations(f"twostage_{b}", 42)
+    return before, None, P.representations(f"ring_circular_{b}", 42 if b == "base" else 1)
 
 
 def table13():
@@ -235,18 +239,23 @@ def table13():
     out = []
     for n, k in (("Joint", "joint"), ("Two-stage", "twostage")):
         for b in ("base", "large"):
-            z = np.load(path(f"results/nlpcc/stages_{k}_{b}.npz")); E = [z[s] for s in ("before", "middle", "after")]
-            out.append([n, b.capitalize()] + [f"{silhouette_score(e, Y, metric='cosine'):.4f}" for e in E] + [f"{ring_measures(e)[1]:.4f}" for e in E])
+            E = stages(k, b); cell = lambda f: ["–" if e is None else f"{f(e):.4f}" for e in E]
+            out.append([n, b.capitalize()] + cell(lambda e: silhouette_score(e, Y, metric="cosine")) + cell(lambda e: ring_measures(e)[1]))
     return out
 
 
 # ---------------------------------------------------------------- other datasets
+def targets(dataset, part):
+    """Gold labels of one part of an additional dataset, shape (instances, values)."""
+    return np.array([r["target"] for r in read_jsonl(dataset, part + ".jsonl")])
+
+
 def table14():
     """Table 14: labels per text, split sizes and imbalance of Value FULCRA and SemEval-2023 Task 4."""
     out = []
     for d in ("fulcra", "semeval"):
         # Frequencies are counted on the training split; for FULCRA both polarities count as present
-        z = np.load(path(f"results/{d}/labels.npz")); L = [z[s] for s in ("train", "dev", "test")]; A = L[0] != 0; n = A.sum(0)
+        L = [targets(d, s) for s in ("train", "dev", "test")]; A = L[0] != 0; n = A.sum(0)
         out.append([d, str(L[0].shape[1]), f"{A.sum(1).mean():.1f}", " / ".join(str(len(l)) for l in L), f"{n.max() / n.min():.0f}:1"])
     return out
 
@@ -260,7 +269,7 @@ def macro_scores(tp, pp, g):
 
 def table15(R=10000):
     """Table 15: Value FULCRA. Accuracy uses the Wilcoxon test, the macro measures a paired randomization test with R rounds."""
-    z = np.load(path("results/fulcra/predictions.npz")); G, A, B = z["gold"], z["circle"], z["evaluator"]; states = (-1, 0, 1); rng = np.random.default_rng(0)
+    G, A, B = targets("fulcra", "test"), P["fulcra_circle"], P["fulcra_evaluator"]; states = (-1, 0, 1); rng = np.random.default_rng(0)
     # Gold counts of each state (-1, 0, +1) for each of the 11 values
     g = np.stack([(G == k).sum(0) for k in states])[None, None].astype(float); sh = (-1, len(SEEDS), 3, G.shape[1])
 
@@ -284,26 +293,26 @@ def table15(R=10000):
 
 def table16():
     """Table 16: F1 of each value on Value FULCRA (mean over its three states), sorted by the number of training labels."""
-    z, l = np.load(path("results/fulcra/predictions.npz")), np.load(path("results/fulcra/labels.npz")); G = z["gold"]
+    G = targets("fulcra", "test")
     names = "Self-direction Stimulation Hedonism Achievement Power Security Tradition Conformity Humility Benevolence Universalism".split()
     # Instances labeled as supporting or opposing the value
-    train, test = ((l[s] != 0).sum(0) for s in ("train", "test"))
-    f1 = lambda k, v: [precision_recall_fscore_support(G[:, v], p[:, v], labels=(-1, 0, 1), zero_division=0)[2].mean() for p in z[k]]
+    train, test = ((targets("fulcra", s) != 0).sum(0) for s in ("train", "test"))
+    f1 = lambda k, v: [precision_recall_fscore_support(G[:, v], p[:, v], labels=(-1, 0, 1), average=None, zero_division=0)[2].mean() for p in P[k]]
     out = []
     for v in sorted(range(len(names)), key=lambda v: -train[v]):
-        a, b = f1("circle", v), f1("evaluator", v)
+        a, b = f1("fulcra_circle", v), f1("fulcra_evaluator", v)
         out.append([names[v], str(train[v]), str(test[v]), ms(a), ms(b), diff(np.mean(a) - np.mean(b))])
     return out
 
 
 def table17():
     """Table 17: SemEval-2023 Task 4. Macro-F1 over the 20 values; Wilcoxon test on the F1 of each instance."""
-    z = np.load(path("results/semeval/predictions.npz")); G = z["gold"].astype(int)
+    G = targets("semeval", "test").astype(int)
 
     def ev(k):
         """Macro-F1 of each seed and mean F1 of each instance for one system."""
         # Macro-F1 of each seed
-        Q = z[k].astype(int); f = [np.mean(2 * (q * G).sum(0) / np.maximum(q.sum(0) + G.sum(0), 1)) for q in Q]
+        Q = P["semeval_" + k].astype(int); f = [np.mean(2 * (q * G).sum(0) / np.maximum(q.sum(0) + G.sum(0), 1)) for q in Q]
         # F1 of each instance, averaged over the seeds; 1 if neither prediction nor gold has a value
         d = Q.sum(2) + G.sum(1); return f, np.where(d > 0, 2 * (Q * G).sum(2) / np.maximum(d, 1), 1.0).mean(0)
     out = []
@@ -326,7 +335,7 @@ def in_text():
             ["5.4.4 errors within two steps, naive / CIRCLE", f"{near('naive_onehot'):.0f}% / {near('circle_base'):.0f}%"],
             ["5.4.2 values on which CIRCLE beats RoBERTa, base / large", " / ".join(str((class_f1(n).mean(0) > class_f1("roberta").mean(0)).sum()) for n in ("circle_base", "circle_large"))]]
     # Permutation tests of all CIRCLE models in Table 12
-    ps = [x for b in ("base", "large") for k in ("circle", "no_contrastive_responses") for e in np.load(path(f"results/nlpcc/embeddings_{b}.npz"))[k] for x in ring_permutation(e)]
+    ps = [x for b in ("base", "large") for k in ("ring_circular", "ring_no_contrastive_responses") for e in P.representations(f"{k}_{b}") for x in ring_permutation(e)]
     return rows + [["5.4.5 largest permutation p of the CIRCLE models", f"{max(ps):.4f}"]]
 
 
@@ -334,21 +343,24 @@ def in_text():
 TABLES = {2: table2, 4: table4, 5: table5, 6: table6, 7: table7, 8: table8, 9: table9, 10: table10, 11: table11, 12: table12, 13: table13, 14: table14, 15: table15, 16: table16, 17: table17}
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--table", type=int, choices=sorted(TABLES)); ap.add_argument("--figures", action="store_true"); a = ap.parse_args()
-    if a.figures:
-        from src.figures import make_all
-        make_all(path("figures")); raise SystemExit
-    # Compare every cell with the number printed in the paper
-    paper = {int(k): v for k, v in json.load(open(path("paper_tables.json"), encoding="utf-8")).items()}; total = bad = 0
-    for t in [a.table] if a.table else sorted(TABLES):
+    # Command line
+    ap = argparse.ArgumentParser(description="Reproduce the tables and figures of the paper from the released weights.")
+    ap.add_argument("--table", type=int, nargs="+", choices=sorted(TABLES), default=[], help="table numbers")
+    ap.add_argument("--figure", type=int, nargs="+", choices=(7, 8, 9, 10), default=[], help="figure numbers")
+    ap.add_argument("--text", action="store_true", help="numbers that appear only in the running text")
+    ap.add_argument("--checkpoints", default=inference.CHECKPOINTS, help="folder with <model>/seed_<seed>.pt")
+    ap.add_argument("--device", default=inference.DEVICE, help="cuda, mps or cpu (default: detected automatically)")
+    a = ap.parse_args(); inference.CHECKPOINTS, inference.DEVICE = a.checkpoints, a.device
+    if not (a.table or a.figure or a.text): ap.error("choose --table, --figure or --text")
+    # Run the models that each table needs and print its rows
+    for t in a.table:
         rows = TABLES[t](); print(f"\nTable {t}")
+        for r in rows: print("  " + " | ".join(r), flush=True)
+    if a.text:
+        rows = in_text(); print("\nNumbers in the text")
         for r in rows: print("  " + " | ".join(r))
-        if t in paper:
-            # Pair the cells of both versions; a missing cell counts as a difference
-            pairs = [(x, y) for r, q in itertools.zip_longest(rows, paper[t], fillvalue=[]) for x, y in itertools.zip_longest(r, q)]
-            miss = [(x, y) for x, y in pairs if x != y]; total += len(pairs); bad += len(miss)
-            print(f"  -> {len(pairs) - len(miss)}/{len(pairs)} cells identical to the paper" + "".join(f"\n     reproduced {x!r}, paper {y!r}" for x, y in miss))
-    if not a.table:
-        print("\nNumbers in the text")
-        for r in in_text(): print("  " + " | ".join(r))
-        print(f"\n{total - bad}/{total} table cells identical to the paper"); raise SystemExit(bool(bad))
+    if a.figure:
+        from src import figures
+        out = os.path.join(ROOT, "figures"); os.makedirs(out, exist_ok=True)
+        for f in a.figure:
+            figures.draw(f, out, P, stages); print(f"written: figures/figure{f}.pdf")

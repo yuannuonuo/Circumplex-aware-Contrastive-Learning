@@ -32,10 +32,10 @@ def figure7(out):
     fig.savefig(f"{out}/figure7.pdf", bbox_inches="tight"); plt.close(fig)
 
 
-def figure8(out):
+def figure8(out, P):
     """Figure 8: errors of the five runs on the value circle, for the naive one-hot model and CIRCLE."""
     # Positions of the values on the circle, clockwise from the top
-    Y = labels("test.jsonl"); Z = np.load(path("results/nlpcc/predictions.npz")); t = np.pi / 2 - 2 * np.pi * np.arange(K) / K; xy = np.c_[np.cos(t), np.sin(t)]
+    Y = labels("test.jsonl"); t = np.pi / 2 - 2 * np.pi * np.arange(K) / K; xy = np.c_[np.cos(t), np.sin(t)]
     # Arc distance, and the three shades for near, middle and opposing errors
     dist = lambda a, b: min(abs(a - b), K - abs(a - b)); fig, axes = plt.subplots(1, 2, figsize=(11.2, 5.1)); C = ("#8fbce3", "#4a8fca", "#123f7a"); start = 0
     # Colored ring that marks the four higher-order dimensions
@@ -43,7 +43,7 @@ def figure8(out):
     for g in GROUPS: spans.append((start, start + len(HIGHER_ORDER[g]) - 1)); start += len(HIGHER_ORDER[g])
     for ax, k, title in zip(axes, ("naive_onehot", "circle_base"), ("(a) Naive one-hot model", "(b) CIRCLE")):
         # Count each pair (true value, predicted value) over the five runs
-        N = Counter((int(y), int(q)) for p in Z[k] for y, q in zip(Y, p) if y != q); h = 180 / K
+        N = Counter((int(y), int(q)) for p in P[k] for y, q in zip(Y, p) if y != q); h = 180 / K
         for (i, j), c in zip(spans, light): ax.add_patch(Wedge((0, 0), 1.13, 90 - 360 * j / K - h, 90 - 360 * i / K + h, width=.13, color=c, lw=0))
         # One arrow per pair, thicker if the error is more frequent; far errors are drawn last
         for (y, q), n in sorted(N.items(), key=lambda e: dist(*e[0])):
@@ -69,21 +69,21 @@ def _rotation(A, B):
     U, _, W = np.linalg.svd(A.T @ B); return U @ W
 
 
-def figure_tsne(out, name, kind, titles):
-    """Figures 9 and 10: t-SNE of the 514 responses at three points of training, colored by value and by higher-order dimension."""
+def figure_tsne(out, name, kind, titles, stages):
+    """Figures 9 and 10: t-SNE of the 514 responses at the released points of training, colored by value and by higher-order dimension."""
     # Ideal positions on the circle, used only to rotate the maps
     Y = labels("test.jsonl"); center = lambda a: a - a.mean(0); t = 2 * np.pi * Y / K + np.pi / 2; ring = center(np.c_[np.cos(t), np.sin(t)])
-    fig, axes = plt.subplots(4, 3, figsize=(15, 19.3)); tab = plt.get_cmap("tab20")
+    fig, axes = plt.subplots(4, len(titles), figsize=(5 * len(titles), 19.3)); tab = plt.get_cmap("tab20")
     for r, b in enumerate(("base", "large")):
-        # Representations before, in the middle of, and after training
-        z = np.load(path(f"results/nlpcc/stages_{kind}_{b}.npz")); E = [z[s] for s in ("before", "middle", "after")]
+        # Representations before, in the middle of (two-stage training only), and after training
+        E = [e for e in stages(kind, b) if e is not None]
         # t-SNE maps with a fixed seed
         xy = [center(TSNE(n_components=2, init="pca", perplexity=30, random_state=42).fit_transform(e).astype(float)) for e in E]
-        # Rotate the last two maps to the same orientation; distances do not change
-        xy[2] = xy[2] @ _rotation(xy[2], ring); xy[1] = xy[1] @ _rotation(xy[1], xy[2]); lim = 1.08 * max(np.abs(xy[1]).max(), np.abs(xy[2]).max())
+        # Rotate all maps after the first one to the same orientation; distances do not change
+        xy[-1] = xy[-1] @ _rotation(xy[-1], ring); xy[1:-1] = [m @ _rotation(m, xy[-1]) for m in xy[1:-1]]; lim = 1.08 * max(np.abs(m).max() for m in xy[1:])
         # Upper rows: colors of the 19 values. Lower rows: colors of the four dimensions
         for part, color in enumerate(([tab(y) for y in Y], [COLORS[ID2GROUP[y]] for y in Y])):
-            for c in range(3):
+            for c in range(len(xy)):
                 ax = axes[2 * part + r][c]; L = 1.08 * np.abs(xy[0]).max() if c == 0 else lim
                 ax.scatter(*xy[c].T, s=9, c=color, alpha=.85, linewidths=0); ax.set(xticks=[], yticks=[], xlim=(-L, L), ylim=(-L, L))
                 # The silhouette coefficient is computed on the original representations
@@ -97,8 +97,9 @@ def figure_tsne(out, name, kind, titles):
     fig.savefig(f"{out}/{name}.pdf", bbox_inches="tight"); plt.close(fig)
 
 
-def make_all(out):
-    """Write Figures 7-10 as PDF files to the folder out."""
-    os.makedirs(out, exist_ok=True); figure7(out); figure8(out)
-    figure_tsne(out, "figure9", "joint", ("Raw", "Mid-training", "Final")); figure_tsne(out, "figure10", "twostage", ("Raw", "After stage 1", "After stage 2"))
-    print("written:", ", ".join(sorted(os.listdir(out))))
+def draw(number, out, P, stages):
+    """Write one figure as a PDF file to the folder out. P holds the predictions; stages returns the representations during training."""
+    if number == 7: figure7(out)
+    if number == 8: figure8(out, P)
+    if number == 9: figure_tsne(out, "figure9", "joint", ("Raw", "Final"), stages)
+    if number == 10: figure_tsne(out, "figure10", "twostage", ("Raw", "After stage 1", "After stage 2"), stages)

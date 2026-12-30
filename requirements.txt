@@ -1,12 +1,16 @@
-# reproduce.py
+# Metrics, tables and figures
 numpy>=1.26
 scipy>=1.11
-scikit-learn>=1.4
+scikit-learn>=1.6
 matplotlib>=3.8
 
-# infer.py (only needed to rerun the checkpoints)
+# Inference with the released weights
 torch>=2.2
 transformers>=4.40
 sentencepiece
 protobuf
+joblib
+xgboost>=2.0
+
+# Download from Google Drive
 gdown>=7
