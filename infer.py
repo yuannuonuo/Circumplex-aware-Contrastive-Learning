@@ -67,6 +67,7 @@ def predict_fulcra(name, state, device):
 
 def predict_semeval(name, state, device):
     """Presence (0 or 1) of the 20 values for the 1,576 test arguments."""
+    if not os.path.exists(path("data/semeval/test.jsonl")): sys.exit("data/semeval/ is missing: run python prepare_semeval.py first")
     build, encoder, _ = SEMEVAL[name]; model = build(); model.load_state_dict(state)
     texts = [json.loads(l)["text"] for l in open(path("data/semeval/test.jsonl"), encoding="utf-8")]
     # The attention of Arthur-Caplan also covers the padding, so its output depends on the batch: keep the order of the file

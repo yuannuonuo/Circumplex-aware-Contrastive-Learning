@@ -47,7 +47,7 @@ response text
 ```
 
 At inference only the **classification head** is used; the predicted value is `argmax`
-of the logits. Hyperparameters: α=0.85 and σ=2.0 (soft labels), τ=0.05 (contrastive),
+of the logits. Hyperparameters of the main experiments (NLPCC 2026): α=0.85 and σ=2.0 (soft labels), τ=0.05 (contrastive),
 β=0.999 (class balance), λ=0.3 (contrastive weight in the joint loss); AdamW, 6% linear
 warmup, weight decay 0.01, max length 96; batch 32 for base, batch 16 for large.
 
@@ -100,7 +100,7 @@ python reproduce.py --figures    # Figures 7–10 -> figures/
 Every table is compared cell by cell with the paper (`paper_tables.json`). A full run ends with
 
 ```
-528/528 table cells identical to the paper
+594/594 table cells identical to the paper
 ```
 
 Tables 2 and 14 (dataset statistics) are printed without the automatic comparison. To
@@ -152,13 +152,14 @@ python reproduce.py --table 12    # circular order: CIRCLE 0.9934 / 1.0000, unif
 python reproduce.py --table 13    # silhouette and distance correlation before / during / after training
 ```
 
-### Experiment 6 — Other value identification tasks, Tables 14–16
+### Experiment 6 — Other value identification tasks, Tables 14–17
 - **Files needed**: `results/fulcra/*.npz`, `results/semeval/*.npz`
 - **Command**:
 ```bash
 python reproduce.py --table 14    # dataset statistics
 python reproduce.py --table 15    # Value FULCRA: CIRCLE 0.6071, reference evaluator 0.4376
-python reproduce.py --table 16    # SemEval-2023 Task 4: CIRCLE 0.5054 (RoBERTa-large), 0.4498 (DeBERTa-v3-base)
+python reproduce.py --table 16    # Value FULCRA: F1 of each of the 11 values
+python reproduce.py --table 17    # SemEval-2023 Task 4: CIRCLE 0.5054 (RoBERTa-large), 0.4498 (DeBERTa-v3-base)
 ```
 
 ## 6. (Optional) Rerun the saved checkpoints
@@ -199,14 +200,19 @@ Inference runs on the CPU by default; `--device cuda` or `--device mps` is faste
 ```
 Circumplex-aware-Contrastive-Learning/
 ├── README.md / LICENSE / requirements.txt
-├── reproduce.py                 # Tables 2, 4–16, numbers in the text, Figures 7–10
+├── reproduce.py                 # Tables 2, 4–17, numbers in the text, Figures 7–10
 ├── infer.py                     # predictions from the checkpoints
+├── prepare_fulcra.py            # downloads Value FULCRA and creates the split
+├── prepare_semeval.py           # downloads SemEval-2023 Task 4
 ├── paper_tables.json            # the numbers in the paper, used for the comparison
 ├── data/
-│   └── train.jsonl (3,520, labeled)   test.jsonl (514, labeled = evaluation set)
+│   ├── train.jsonl (3,520, labeled)   test.jsonl (514, labeled = evaluation set)
+│   ├── fulcra/                  # NOT bundled, created by prepare_fulcra.py (15,830 / 2,370 / 2,318)
+│   └── semeval/                 # NOT bundled, created by prepare_semeval.py (5,393 / 1,896 / 1,576)
 ├── src/                         # CIRCLE code
 │   ├── values.py                # 19 values, arc distance, circular soft labels, class weights
 │   ├── model.py                 # ValueClassifier + soft_label_ce + supcon_loss + circle_loss
+│   ├── multilabel.py            # models for Value FULCRA and SemEval-2023
 │   └── figures.py               # Figures 7–10
 ├── results/                     # released model outputs
 │   ├── nlpcc/                   # predictions.npz, embeddings_*.npz, stages_*.npz
@@ -229,6 +235,20 @@ In `results/nlpcc/predictions.npz`, each model is one array of shape `(seeds, 51
 the seeds in the order 42, 1, 2, 3, 4. Methods without random initialization have one row.
 Labels are the integers 0–18 in the order of `CIRCULAR_ORDER` in `src/values.py`.
 
+The texts of the two additional datasets are not bundled. They are needed only for rerunning the
+checkpoints; Tables 14–17 use the released labels and outputs. Two scripts download the official
+files and create exactly the data of the paper:
+
+```bash
+python prepare_fulcra.py      # microsoft/ValueCompass (MIT License), split 8:1:1 by prompt
+python prepare_semeval.py     # Touché23-ValueEval (CC BY 4.0), official split
+```
+
+Sources: [microsoft/ValueCompass](https://github.com/microsoft/ValueCompass) and
+[Touché23-ValueEval](https://zenodo.org/records/7879430). In the created files, `text` is the input
+and `target` holds one label per value: −1 / 0 / +1 for the 11 values of Value FULCRA (opposed /
+absent / supported), and 0 / 1 for the 20 values of SemEval-2023.
+
 ## 9. Baseline sources
 
 The baselines are adapted to the 19-class single-label setting from the following public
@@ -242,3 +262,12 @@ repositories. Their predictions are included in `results/nlpcc/predictions.npz`.
 | cocchieri | [alessiococchieri/human-values-detection](https://github.com/alessiococchieri/human-values-detection) |
 | value_fulcra | [microsoft/ValueCompass](https://github.com/microsoft/ValueCompass) |
 | veiledtee | [VeiledTee/SemEval-2023](https://github.com/VeiledTee/SemEval-2023) |
+
+The compared systems on SemEval-2023 are re-implemented as single models in `src/multilabel.py`.
+
+| System | Source |
+|---|---|
+| Label-Attention | [peterlau0626/semeval2023-task4-HumanValue](https://github.com/peterlau0626/semeval2023-task4-HumanValue) |
+| Arthur-Caplan | [KiloChips/semeval2023-task4](https://github.com/KiloChips/semeval2023-task4) |
+| PAI | [diqiuzhuanzhuan/semeval2023](https://github.com/diqiuzhuanzhuan/semeval2023) |
+| Adam-Smith | [danielschroter/human_value_detector](https://github.com/danielschroter/human_value_detector) |

@@ -283,7 +283,21 @@ def table15(R=10000):
 
 
 def table16():
-    """Table 16: SemEval-2023 Task 4. Macro-F1 over the 20 values; Wilcoxon test on the F1 of each instance."""
+    """Table 16: F1 of each value on Value FULCRA (mean over its three states), sorted by the number of training labels."""
+    z, l = np.load(path("results/fulcra/predictions.npz")), np.load(path("results/fulcra/labels.npz")); G = z["gold"]
+    names = "Self-direction Stimulation Hedonism Achievement Power Security Tradition Conformity Humility Benevolence Universalism".split()
+    # Instances labeled as supporting or opposing the value
+    train, test = ((l[s] != 0).sum(0) for s in ("train", "test"))
+    f1 = lambda k, v: [precision_recall_fscore_support(G[:, v], p[:, v], labels=(-1, 0, 1), zero_division=0)[2].mean() for p in z[k]]
+    out = []
+    for v in sorted(range(len(names)), key=lambda v: -train[v]):
+        a, b = f1("circle", v), f1("evaluator", v)
+        out.append([names[v], str(train[v]), str(test[v]), ms(a), ms(b), diff(np.mean(a) - np.mean(b))])
+    return out
+
+
+def table17():
+    """Table 17: SemEval-2023 Task 4. Macro-F1 over the 20 values; Wilcoxon test on the F1 of each instance."""
     z = np.load(path("results/semeval/predictions.npz")); G = z["gold"].astype(int)
 
     def ev(k):
@@ -317,7 +331,7 @@ def in_text():
 
 
 # Table number -> function
-TABLES = {2: table2, 4: table4, 5: table5, 6: table6, 7: table7, 8: table8, 9: table9, 10: table10, 11: table11, 12: table12, 13: table13, 14: table14, 15: table15, 16: table16}
+TABLES = {2: table2, 4: table4, 5: table5, 6: table6, 7: table7, 8: table8, 9: table9, 10: table10, 11: table11, 12: table12, 13: table13, 14: table14, 15: table15, 16: table16, 17: table17}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--table", type=int, choices=sorted(TABLES)); ap.add_argument("--figures", action="store_true"); a = ap.parse_args()
