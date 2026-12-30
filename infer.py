@@ -52,6 +52,7 @@ def predict_nlpcc(name, state, device):
 
 def predict_fulcra(name, state, device):
     """States (-1, 0, +1) of the 11 values for the 2,318 test dialogues."""
+    if not os.path.exists(path("data/fulcra/test.jsonl")): sys.exit("data/fulcra/ is missing: run python prepare_fulcra.py first")
     build, encoder, _ = FULCRA[name]; model = build(); tokenizer = AutoTokenizer.from_pretrained(encoder)
     texts = [json.loads(l)["text"] for l in open(path("data/fulcra/test.jsonl"), encoding="utf-8")]
     if name == "fulcra_evaluator":
