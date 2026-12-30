@@ -168,6 +168,7 @@ class Predictions(dict):
 
     def representations(self, name, seed=None):
         """Representations h of an NLPCC model: all seeds, or one seed. The name 'pretrained_<size>' gives the encoder before training."""
+        if seed is not None and name not in self.h: return classify(name, seed)[1]    # one run is enough
         if name not in self.h:
             if name.startswith("pretrained_"): self.h[name] = pretrained(encoder_of(name))[None]
             elif name.endswith("_stage1"): self.h[name] = classify(name, 42)[1][None]    # released for seed 42 only

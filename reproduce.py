@@ -228,14 +228,14 @@ def table12():
 
 
 def stages(kind, b):
-    """Representations before, in the middle of, and after training. The weights in the middle of joint training were not kept (None)."""
+    """Representations before training, after Stage 1 (None for joint training, which has no separate stages), and after training."""
     before = P.representations(f"pretrained_{b}")[0]
     if kind == "twostage": return before, P.representations(f"twostage_{b}_stage1")[0], P.representations(f"twostage_{b}", 42)
     return before, None, P.representations(f"ring_circular_{b}", 42 if b == "base" else 1)
 
 
 def table13():
-    """Table 13: silhouette coefficient and distance correlation before, during and after training."""
+    """Table 13: silhouette coefficient and distance correlation before training, after Stage 1 of two-stage training, and after training."""
     out = []
     for n, k in (("Joint", "joint"), ("Two-stage", "twostage")):
         for b in ("base", "large"):

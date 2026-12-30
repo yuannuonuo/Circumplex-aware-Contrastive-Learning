@@ -168,11 +168,11 @@ python reproduce.py --figure 8    # errors on the value circle -> figures/figure
 - **Command**:
 ```bash
 python reproduce.py --table 12    # circular order: CIRCLE 0.9934 / 1.0000, uniform 0.5327 / 0.5201 (base / large)
-python reproduce.py --table 13    # silhouette and distance correlation before / during / after training
+python reproduce.py --table 13    # distance correlation after training: joint 0.8513 / 0.9534, two-stage 0.8594 / 0.9141 (base / large)
 python reproduce.py --figure 9 10 # t-SNE maps of joint and two-stage training
 ```
-`twostage_*_stage1/` holds the encoder after Stage 1 (seed 42). The weights in the middle of joint training were not
-kept, so `Intermediate` of joint training is shown as `–`. `Final` is computed from the released weights, which are those of the best epoch.
+Table 13 and Figures 9–10 use one run, so one file per folder is enough: `seed_42.pt`, and `seed_1.pt` for `ring_circular_large/`.
+`twostage_*_stage1/` holds the encoder after Stage 1. Joint training has no separate stages, so its `After Stage 1` cells are shown as `–`.
 
 ### Experiment 6 — Other value identification tasks, Tables 14–17
 - **Weights to download** (place under `checkpoints/`):

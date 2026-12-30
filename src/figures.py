@@ -70,12 +70,12 @@ def _rotation(A, B):
 
 
 def figure_tsne(out, name, kind, titles, stages):
-    """Figures 9 and 10: t-SNE of the 514 responses at the released points of training, colored by value and by higher-order dimension."""
+    """Figures 9 and 10: t-SNE of the 514 responses before training, after Stage 1 (two-stage training only), and after training, colored by value and by higher-order dimension."""
     # Ideal positions on the circle, used only to rotate the maps
     Y = labels("test.jsonl"); center = lambda a: a - a.mean(0); t = 2 * np.pi * Y / K + np.pi / 2; ring = center(np.c_[np.cos(t), np.sin(t)])
     fig, axes = plt.subplots(4, len(titles), figsize=(5 * len(titles), 19.3)); tab = plt.get_cmap("tab20")
     for r, b in enumerate(("base", "large")):
-        # Representations before, in the middle of (two-stage training only), and after training
+        # Representations before training, after Stage 1 (two-stage training only), and after training
         E = [e for e in stages(kind, b) if e is not None]
         # t-SNE maps with a fixed seed
         xy = [center(TSNE(n_components=2, init="pca", perplexity=30, random_state=42).fit_transform(e).astype(float)) for e in E]
