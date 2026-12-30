@@ -36,7 +36,7 @@ def figure8(out, P):
     """Figure 8: errors of the five runs on the value circle, for the naive one-hot model and CIRCLE."""
     # Positions of the values on the circle, clockwise from the top
     Y = labels("test.jsonl"); t = np.pi / 2 - 2 * np.pi * np.arange(K) / K; xy = np.c_[np.cos(t), np.sin(t)]
-    # Arc distance, and the three shades for near, middle and opposing errors
+    # Arc distance, and the three shades for near, middle and far errors
     dist = lambda a, b: min(abs(a - b), K - abs(a - b)); fig, axes = plt.subplots(1, 2, figsize=(11.2, 5.1)); C = ("#8fbce3", "#4a8fca", "#123f7a"); start = 0
     # Colored ring that marks the four higher-order dimensions
     light = ("#d6e6f7", "#f8e0cc", "#dcecd5", "#e6dcf0"); spans = []
@@ -57,9 +57,9 @@ def figure8(out, P):
                     ha="center" if abs(x) < .1 else "left" if x > 0 else "right", va="bottom" if y > .95 else "top" if y < -.95 else "center")
         # Title with the errors per run
         far = sum(n for e, n in N.items() if dist(*e) >= 7) / 5
-        ax.set_title(f"{title}\n{sum(N.values()) / 5:.1f} errors per run, {far:.1f} opposing", fontsize=13, pad=10); ax.set(xlim=(-1.95, 1.95), ylim=(-1.4, 1.4), aspect="equal"); ax.axis("off")
+        ax.set_title(f"{title}\n{sum(N.values()) / 5:.1f} errors per run, {far:.1f} far", fontsize=13, pad=10); ax.set(xlim=(-1.95, 1.95), ylim=(-1.4, 1.4), aspect="equal"); ax.axis("off")
     # Legends for the arc distance and the higher-order dimensions
-    fig.legend(handles=[Line2D([], [], color=c, lw=3, label=l) for c, l in zip(C, ("Arc distance 1–2 (near)", "Arc distance 3–6", "Arc distance ≥ 7 (opposing)"))], loc="lower center", bbox_to_anchor=(.5, .055), ncol=3, frameon=False, fontsize=13)
+    fig.legend(handles=[Line2D([], [], color=c, lw=3, label=l) for c, l in zip(C, ("Arc distance 1–2 (near)", "Arc distance 3–6", "Arc distance ≥ 7 (far)"))], loc="lower center", bbox_to_anchor=(.5, .055), ncol=3, frameon=False, fontsize=13)
     fig.legend(handles=[Patch(color=c, label=g.replace("-", " ") if g[0] == "O" else g) for g, c in zip(GROUPS, light)], loc="lower center", bbox_to_anchor=(.5, -.005), ncol=4, frameon=False, fontsize=13)
     fig.subplots_adjust(left=0, right=1, top=.89, bottom=.13, wspace=0); fig.savefig(f"{out}/figure8.pdf", bbox_inches="tight", pad_inches=.05); plt.close(fig)
 

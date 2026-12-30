@@ -145,10 +145,10 @@ def errors(name):
 
 
 def table10():
-    """Table 10: number of errors by type. An error is opposing if its arc distance is at least 7."""
+    """Table 10: number of errors by type. An error is far if its arc distance is at least 7."""
     cols = []
     for n in ("circle_base", "naive_onehot"):
-        # Columns: all errors, within-group, cross-group, opposing (d >= 7), arc distance
+        # Columns: all errors, within-group, cross-group, far (d >= 7), arc distance
         d, x = errors(n)
         cols.append([d > 0, (d > 0) & ~x, (d > 0) & x, d >= 7, d])
     rows = [[n] + [ms(c.sum(1), 1) for c in C[:4]] + [ms([s[s > 0].mean() for s in C[4]])] for n, C in zip(("CIRCLE (base)", "Naive one-hot"), cols)]

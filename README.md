@@ -505,7 +505,7 @@ Table 11
 ```
 
 Columns:
-- Table 10: model, all errors, within-group errors, cross-group errors, opposing errors, mean arc distance of the errors.
+- Table 10: model, all errors, within-group errors, cross-group errors, far errors (arc distance of at least 7), mean arc distance of the errors.
 - Table 11: model, number of errors at arc distance 1, 2, …, 9.
 </details>
 
